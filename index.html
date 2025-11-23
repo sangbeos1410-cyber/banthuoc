@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Đại Lý Bán Thuốc</title>
+    <link rel="stylesheet" href="style.css" />
+    <style>
+        /* Nhỏ: đảm bảo modal và layout cơ bản hoạt động nếu chưa có style.css */
+        .modal { position:fixed; left:0; right:0; top:0; bottom:0; display:flex; align-items:center; justify-content:center; background:rgba(0,0,0,0.4); }
+        .modal-inner { background:#fff; padding:16px; border-radius:8px; max-width:720px; width:100%; max-height:80vh; overflow:auto; }
+        .msg { margin-top:8px; color:#c62828; }
+        .tabs { margin:12px 0; }
+        .tab-btn { margin-right:8px; padding:8px 12px; border-radius:6px; background:#e0f2f1; border:none; cursor:pointer; }
+        .tab-content { display:none; padding:12px 0; }
+        .tab-content.active { display:block; }
+        .product { background:#fff; padding:12px; margin-bottom:12px; border-radius:8px; box-shadow:0 2px 8px rgba(0,0,0,0.04); }
+        .admin-btns button { margin-right:6px; }
+    </style>
+</head>
+<body>
+    <h1>Đại Lý Bán Thuốc</h1>
+
+    <!-- AUTH SECTION -->
+    <div id="auth-section">
+        <div id="login-form">
+            <h3>Đăng nhập</h3>
+            <input type="text" id="login-identifier" placeholder="Tên đăng nhập hoặc Email">
+            <input type="password" id="login-password" placeholder="Mật khẩu">
+            <div style="margin-top:8px;">
+                <button onclick="login()">Đăng nhập</button>
+                <a href="#" onclick="showForgotPassword()" style="margin-left:12px;">Quên mật khẩu?</a>
+            </div>
+            <p style="margin-top:12px;">Chưa có tài khoản? <a href="#" onclick="showRegister()">Đăng ký</a></p>
+        </div>
+
+        <div id="register-form" style="display:none;">
+            <h3>Đăng ký</h3>
+            <input type="text" id="register-username" placeholder="Tên đăng nhập">
+            <input type="email" id="register-email" placeholder="Email">
+            <input type="password" id="register-password" placeholder="Mật khẩu">
+            <select id="register-role" onchange="toggleStaffFields()">
+                <option value="customer">Khách hàng</option>
+                <option value="staff">Nhân viên</option>
+                <option value="supplier">Nhà cung cấp</option>
+            </select>
+            <input id="register-staff-code" placeholder="Mã nhân viên (nếu là NV)" style="display:none;">
+            <input id="register-staff-phone" placeholder="Số điện thoại (nếu là NV)" style="display:none;">
+            <input id="register-company" placeholder="Công ty (nếu là Nhà cung cấp)" style="display:none;">
+            <div style="margin-top:8px;">
+                <button onclick="register()">Đăng ký</button>
+                <button onclick="showLogin()" style="margin-left:8px;">Quay lại</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- SHOP SECTION -->
+    <div id="shop-section" style="display:none;">
+        <div id="user-info">
+            Xin chào, <span id="current-user"></span>
+            <div id="current-role" style="font-size:0.9em;color:#333;margin-top:6px;display:inline-block;"></div>
+            <button style="margin-left:12px;" onclick="logout()">Đăng xuất</button>
+        </div>
+
+        <!-- Tabs -->
+        <div class="tabs">
+            <button class="tab-btn active" onclick="showTab('buy')">Mua hàng</button>
+            <button class="tab-btn" id="tab-catalog-btn" onclick="showTab('catalog')" style="display:none">Quản lý danh mục</button>
+            <button class="tab-btn" id="tab-warehouse-btn" onclick="showTab('warehouse')" style="display:none">Quản lý kho</button>
+            <button class="tab-btn" id="tab-users-btn" onclick="showTab('users')" style="display:none">Quản lý nhân viên</button>
+            <button class="tab-btn" onclick="showTab('profile')">Đổi thông tin cá nhân</button>
+        </div>
+
+        <!-- TAB: Mua hàng -->
+        <div id="tab-buy" class="tab-content active">
+            <div class="search-row">
+                <input type="text" id="search" placeholder="Tìm thuốc..." oninput="renderProducts()">
+            </div>
+            <div class="products" id="products"></div>
+            <h2>Giỏ Hàng</h2>
+            <ul id="cart"></ul>
+            <p id="total"></p>
+            <button onclick="checkout()" id="checkout-btn">Thanh toán</button>
+            <div id="notification" class="msg"></div>
+            <div id="invoice-panel">
+                <h3>Hóa đơn của bạn</h3>
+                <div id="invoice-list"></div>
+            </div>
+        </div>
+
+        <!-- TAB: Quản lý danh mục -->
+        <div id="tab-catalog" class="tab-content">
+            <div id="admin-panel">
+                <h3>Thêm thuốc vào danh mục</h3>
+                <input id="new-name" placeholder="Tên thuốc">
+                <input id="new-price" type="number" placeholder="Giá">
+                <input id="new-qty" type="number" placeholder="Số lượng (hiển thị)">
+                <input id="new-desc" placeholder="Công dụng">
+                <input id="new-img" placeholder="Link ảnh">
+                <button onclick="addNewProduct()">Thêm thuốc</button>
+                <div id="admin-notification" class="msg"></div>
+            </div>
+
+            <h3>Danh sách thuốc</h3>
+            <div class="products" id="products-admin"></div>
+
+            <h3>Tồn kho (theo kho thực tế)</h3>
+            <div id="inventory-panel">
+                <table id="inventory-table" border="1" style="width:100%;border-collapse:collapse;"></table>
+            </div>
+        </div>
+
+        <!-- TAB: Quản lý kho -->
+        <div id="tab-warehouse" class="tab-content">
+            <h3>Quản lý kho</h3>
+
+            <!-- Phiếu nhập kho (Receipt) -->
+            <div id="receipt-panel" style="margin-bottom:18px;border:1px solid #e0e0e0;padding:12px;border-radius:8px;background:#fff;">
+                <h4>Phiếu nhập kho</h4>
+                <div id="receipt-controls" style="margin-bottom:8px;">
+                    <label>Nhà cung cấp:
+                        <select id="receipt-supplier-select"></select>
+                    </label>
+                    <label style="margin-left:12px;">Ngày: <span id="receipt-date"></span></label>
+                </div>
+
+                <div id="receipt-item-form" style="display:flex;gap:8px;align-items:center;margin-bottom:8px;">
+                    <input id="receipt-item-name" placeholder="Tên thuốc">
+                    <input id="receipt-item-qty" type="number" placeholder="Số lượng" min="1" style="width:100px;">
+                    <button onclick="addReceiptItem()">Thêm vào phiếu</button>
+                </div>
+
+                <div id="receipt-items-list" style="margin-bottom:8px;"></div>
+
+                <div>
+                    <button onclick="createReceipt()" id="create-receipt-btn">Tạo phiếu nhập kho</button>
+                    <button onclick="clearCurrentReceipt()" id="clear-receipt-btn" style="margin-left:8px;">Hủy phiếu</button>
+                </div>
+                <div id="receipt-notification" class="msg"></div>
+            </div>
+
+            <h4>Nhập kho thủ công (chỉ Admin/Staff)</h4>
+            <div id="add-stock-panel">
+                <input id="stock-name" placeholder="Tên thuốc (phải giống tên trong danh sách hoặc thêm mới)">
+                <input id="stock-qty" type="number" placeholder="Số lượng nhập" min="0">
+                <button onclick="addStockItem()">Nhập kho / Thêm vào kho</button>
+                <div id="warehouse-notification" class="msg"></div>
+            </div>
+
+            <h4 style="margin-top:12px;">Danh sách hàng trong kho</h4>
+            <table id="warehouse-table" border="1" style="width:100%;border-collapse:collapse;">
+                <thead><tr><th>#</th><th>Tên thuốc</th><th>Số lượng</th><th>Hành động</th></tr></thead>
+                <tbody></tbody>
+            </table>
+
+            <h4 style="margin-top:18px;">Phiếu nhập kho đã tạo</h4>
+            <div id="warehouse-receipts-list"></div>
+        </div>
+
+        <!-- TAB: Quản lý nhân viên -->
+        <div id="tab-users" class="tab-content">
+            <div id="admin-panel">
+                <h3>Quản lý nhân viên</h3>
+                <div id="add-staffcode-panel" style="display:none;">
+                    <input id="new-staff-code" placeholder="Thêm mã nhân viên hợp lệ">
+                    <button onclick="addStaffCode()">Thêm mã</button>
+                    <div id="staffcode-notification" class="msg"></div>
+                </div>
+                <button onclick="showAddStaffModal()" style="margin-top:8px;">Thêm nhân viên</button>
+                <div id="user-notification" class="msg"></div>
+            </div>
+            <h3>Danh sách nhân viên</h3>
+            <table id="users-table" border="1" style="width:100%;border-collapse:collapse;"></table>
+        </div>
+
+        <!-- TAB: Profile -->
+        <div id="tab-profile" class="tab-content">
+            <div id="profile-panel">
+                <h3>Thay đổi thông tin đăng nhập</h3>
+                <input type="text" id="profile-username" placeholder="Tên đăng nhập mới">
+                <input type="email" id="profile-email" placeholder="Email mới">
+                <input type="text" id="profile-company" placeholder="Công ty (nếu là Nhà cung cấp)" style="display:none;">
+                <input type="password" id="profile-old-password" placeholder="Mật khẩu cũ">
+                <input type="password" id="profile-new-password" placeholder="Mật khẩu mới (nếu đổi)">
+                <input type="password" id="profile-new-password2" placeholder="Nhập lại mật khẩu mới">
+                <button onclick="changeProfile()">Cập nhật thông tin</button>
+                <div id="profile-notification" class="msg"></div>
+            </div>
+        </div>
+
+        <!-- Modals (unchanged) -->
+        <div id="modal-invoice" class="modal" style="display:none;">
+            <div class="modal-inner">
+                <button class="modal-close" onclick="closeInvoiceModal()">Đóng</button>
+                <div id="modal-invoice-content"></div>
+                <div style="margin-top:12px;">
+                    <button id="btn-print-invoice" onclick="printInvoice()" style="display:none">In hóa đơn</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="modal-forgot" class="modal" style="display:none;">
+            <div class="modal-inner">
+                <button class="modal-close" onclick="closeForgotModal()">Đóng</button>
+                <h3>Yêu cầu đặt lại mật khẩu</h3>
+                <input id="forgot-email" placeholder="Email đăng ký">
+                <div id="forgot-notice" class="msg"></div>
+                <div id="forgot-simulated-code" style="margin-top:8px;color:#999;"></div>
+                <button onclick="requestPasswordReset()">Gửi mã (mô phỏng)</button>
+            </div>
+        </div>
+
+        <div id="modal-reset" class="modal" style="display:none;">
+            <div class="modal-inner">
+                <button class="modal-close" onclick="closeResetModal()">Đóng</button>
+                <h3>Đặt lại mật khẩu</h3>
+                <input id="reset-email" placeholder="Email">
+                <input id="reset-code" placeholder="Mã xác thực">
+                <input id="reset-password" type="password" placeholder="Mật khẩu mới">
+                <input id="reset-password-confirm" type="password" placeholder="Nhập lại mật khẩu mới">
+                <div id="reset-notice" class="msg"></div>
+                <button onclick="performPasswordReset()">Đặt lại</button>
+            </div>
+        </div>
+
+        <div id="modal-addstaff" class="modal" style="display:none;">
+            <div class="modal-inner">
+                <button class="modal-close" onclick="closeAddStaffModal()">Đóng</button>
+                <h3>Thêm nhân viên</h3>
+                <input id="addstaff-username" placeholder="Tên đăng nhập">
+                <input id="addstaff-email" placeholder="Email">
+                <input id="addstaff-password" placeholder="Mật khẩu">
+                <input id="addstaff-staffcode" placeholder="Mã NV">
+                <input id="addstaff-phone" placeholder="SĐT">
+                <div id="addstaff-notification" class="msg"></div>
+                <button onclick="addStaffUser()">Thêm</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
